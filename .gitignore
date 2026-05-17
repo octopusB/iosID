@@ -1,0 +1,11 @@
+target/
+.idea/
+backend-run.log
+*.log
+.idea/
+.vscode/
+*.iml
+
+### Environment
+.env
+application-local.yml

@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>支付配置管理</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f6f7f9;
+      color: #182033;
+    }
+    main {
+      width: min(980px, calc(100vw - 32px));
+      margin: 32px auto;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: flex-end;
+      margin-bottom: 20px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 28px;
+    }
+    p {
+      margin: 0;
+      color: #647084;
+      line-height: 1.6;
+    }
+    .panel {
+      background: #fff;
+      border: 1px solid #e4e8ef;
+      border-radius: 8px;
+      padding: 22px;
+      box-shadow: 0 8px 24px rgba(24, 32, 51, 0.06);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+    label {
+      display: grid;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    input, textarea, select {
+      width: 100%;
+      border: 1px solid #cfd7e3;
+      border-radius: 6px;
+      padding: 11px 12px;
+      font: inherit;
+      background: #fff;
+      color: #182033;
+    }
+    textarea {
+      min-height: 130px;
+      resize: vertical;
+      font-family: Consolas, Monaco, monospace;
+      font-size: 13px;
+    }
+    .wide { grid-column: 1 / -1; }
+    .switch-row {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      margin: 18px 0;
+    }
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+    }
+    .check input { width: auto; }
+    .actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 20px;
+    }
+    button {
+      border: 0;
+      border-radius: 6px;
+      padding: 11px 16px;
+      font: inherit;
+      font-weight: 800;
+      background: #1769e0;
+      color: #fff;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #eef2f7;
+      color: #1f2a3d;
+    }
+    .status {
+      min-height: 24px;
+      color: #17613a;
+      font-weight: 700;
+    }
+    .error { color: #b42318; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0 0 18px;
+    }
+    .pill {
+      border: 1px solid #dbe3ee;
+      border-radius: 999px;
+      padding: 6px 10px;
+      background: #fbfcfe;
+      color: #455367;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    @media (max-width: 760px) {
+      header, .actions, .switch-row { align-items: stretch; flex-direction: column; }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>支付配置管理</h1>
+      <p>配置支付宝当面付参数。应用私钥只在保存时提交，后端会加密存储。</p>
+    </div>
+    <button class="secondary" type="button" id="loadBtn">读取配置</button>
+  </header>
+
+  <section class="panel">
+    <div class="meta" id="meta"></div>
+    <div class="grid">
+      <label>
+        管理员密码
+        <input id="adminPassword" type="password" placeholder="默认 admin123456">
+      </label>
+      <label>
+        APPID
+        <input id="appId" type="text" placeholder="支付宝开放平台应用 APPID">
+      </label>
+      <label>
+        网关地址
+        <input id="gatewayUrl" type="text" placeholder="https://openapi.alipay.com/gateway.do">
+      </label>
+      <label>
+        签名类型
+        <select id="signType">
+          <option value="RSA2">RSA2</option>
+          <option value="RSA">RSA</option>
+        </select>
+      </label>
+      <label class="wide">
+        异步通知地址
+        <input id="notifyUrl" type="text" placeholder="https://你的域名/api/payments/alipay/notify">
+      </label>
+      <label class="wide">
+        应用私钥
+        <textarea id="appPrivateKey" placeholder="粘贴应用私钥。已保存后可留空，留空不会覆盖原私钥。"></textarea>
+      </label>
+      <label class="wide">
+        支付宝公钥
+        <textarea id="alipayPublicKey" placeholder="粘贴支付宝公钥"></textarea>
+      </label>
+    </div>
+
+    <div class="switch-row">
+      <label class="check"><input id="enabled" type="checkbox"> 启用支付宝当面付</label>
+      <label class="check"><input id="sandbox" type="checkbox"> 沙箱环境</label>
+    </div>
+
+    <div class="actions">
+      <div class="status" id="status"></div>
+      <button type="button" id="saveBtn">保存配置</button>
+    </div>
+  </section>
+</main>
+
+<script>
+  const fields = {
+    adminPassword: document.querySelector('#adminPassword'),
+    appId: document.querySelector('#appId'),
+    appPrivateKey: document.querySelector('#appPrivateKey'),
+    alipayPublicKey: document.querySelector('#alipayPublicKey'),
+    gatewayUrl: document.querySelector('#gatewayUrl'),
+    notifyUrl: document.querySelector('#notifyUrl'),
+    signType: document.querySelector('#signType'),
+    enabled: document.querySelector('#enabled'),
+    sandbox: document.querySelector('#sandbox'),
+  };
+  const statusEl = document.querySelector('#status');
+  const metaEl = document.querySelector('#meta');
+
+  document.querySelector('#loadBtn').addEventListener('click', loadConfig);
+  document.querySelector('#saveBtn').addEventListener('click', saveConfig);
+
+  async function loadConfig() {
+    setStatus('正在读取配置...');
+    try {
+      const res = await request('/api/admin/alipay-config');
+      fill(res.data);
+      setStatus('配置已读取');
+    } catch (error) {
+      setStatus(error.message, true);
+    }
+  }
+
+  async function saveConfig() {
+    setStatus('正在保存...');
+    try {
+      const body = {
+        appId: fields.appId.value,
+        appPrivateKey: fields.appPrivateKey.value,
+        alipayPublicKey: fields.alipayPublicKey.value,
+        gatewayUrl: fields.gatewayUrl.value,
+        notifyUrl: fields.notifyUrl.value,
+        signType: fields.signType.value,
+        enabled: fields.enabled.checked,
+        sandbox: fields.sandbox.checked,
+      };
+      const res = await request('/api/admin/alipay-config', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+      fields.appPrivateKey.value = '';
+      fields.alipayPublicKey.value = '';
+      fill(res.data);
+      setStatus('保存成功');
+    } catch (error) {
+      setStatus(error.message, true);
+    }
+  }
+
+  async function request(url, options = {}) {
+    const res = await fetch(url, {
+      method: options.method || 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Admin-Password': fields.adminPassword.value,
+      },
+      body: options.body,
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      throw new Error(json.message || '请求失败');
+    }
+    return json;
+  }
+
+  function fill(data) {
+    fields.appId.value = data.appId || '';
+    fields.gatewayUrl.value = data.gatewayUrl || '';
+    fields.notifyUrl.value = data.notifyUrl || '';
+    fields.signType.value = data.signType || 'RSA2';
+    fields.enabled.checked = Boolean(data.enabled);
+    fields.sandbox.checked = Boolean(data.sandbox);
+    fields.alipayPublicKey.value = '';
+    fields.alipayPublicKey.placeholder = data.hasAlipayPublicKey
+      ? '已保存，重新粘贴可覆盖；留空不会覆盖原支付宝公钥。'
+      : '粘贴支付宝公钥';
+    metaEl.innerHTML = [
+      pill(data.enabled ? '已启用' : '未启用'),
+      pill(data.sandbox ? '沙箱环境' : '生产环境'),
+      pill(data.hasAppPrivateKey ? '应用私钥已保存' : '应用私钥未保存'),
+      pill(data.hasAlipayPublicKey ? '支付宝公钥已保存' : '支付宝公钥未保存'),
+    ].join('');
+  }
+
+  function pill(text) {
+    return `<span class="pill">${text}</span>`;
+  }
+
+  function setStatus(message, isError = false) {
+    statusEl.textContent = message;
+    statusEl.className = isError ? 'status error' : 'status';
+  }
+</script>
+</body>
+</html>
